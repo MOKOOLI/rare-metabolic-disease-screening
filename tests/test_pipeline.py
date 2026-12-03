@@ -97,3 +97,19 @@ def test_screening_input_allows_individual_missing_peaks():
     table.loc[0, feature_id] = np.nan
     clean = _validate_screening_inputs(table, fmeta)
     assert clean[feature_id].isna().sum() == original_missing + 1
+
+
+def test_screening_input_rejects_sample_with_too_many_zero_signals():
+    _, _, table, fmeta = _small()
+    matched_ids = annotate_features(fmeta).loc[lambda x: x.matched, "feature_id"].tolist()
+    table.loc[0, matched_ids[:9]] = 0
+    with pytest.raises(ValueError, match="PQN normalization"):
+        _validate_screening_inputs(table, fmeta)
+
+
+def test_screening_input_rejects_analyte_with_no_positive_signal():
+    _, _, table, fmeta = _small()
+    matched_ids = annotate_features(fmeta).loc[lambda x: x.matched, "feature_id"].tolist()
+    table[matched_ids[0]] = 0
+    with pytest.raises(ValueError, match="no positive signal"):
+        _validate_screening_inputs(table, fmeta)
