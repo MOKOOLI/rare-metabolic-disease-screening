@@ -1,3 +1,4 @@
+import pytest
 import numpy as np
 
 from src.config import MET_BY_KEY
@@ -92,6 +93,7 @@ def test_screening_input_allows_individual_missing_peaks():
     _, _, table, fmeta = _small()
     matched = annotate_features(fmeta)
     feature_id = matched.loc[matched.matched, "feature_id"].iloc[0]
+    original_missing = table[feature_id].isna().sum()
     table.loc[0, feature_id] = np.nan
     clean = _validate_screening_inputs(table, fmeta)
-    assert clean[feature_id].isna().sum() == 1
+    assert clean[feature_id].isna().sum() == original_missing + 1
