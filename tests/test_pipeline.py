@@ -5,6 +5,7 @@ from src.simulate import simulate_concentrations, to_feature_table
 from src.preprocessing import annotate_features, preprocess_table, ClinicalFeatureBuilder, ppm_error, pqn_normalize
 from src.augmentation import pca_jitter
 from src.model import threshold_for_sensitivity
+from src.screening import _validate_screening_inputs
 
 
 def _small():
