@@ -102,6 +102,8 @@ st.download_button(
 )
 
 st.subheader("👩‍🔬 Specialist review queue (human-in-the-loop)")
+if "decisions" not in st.session_state:
+    st.session_state.decisions = []
 queue = res.loc[review_mask].copy()
 if queue.empty:
     st.success("No samples currently meet the configured high-risk or analytical-QC review criteria.")
@@ -135,8 +137,6 @@ else:
                          "time": datetime.now().isoformat(timespec="seconds")}
                     )
 
-if "decisions" not in st.session_state:
-    st.session_state.decisions = []
 if st.session_state.decisions:
     log = pd.DataFrame(st.session_state.decisions)
     st.write("Review activity log (current session only)")
