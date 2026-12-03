@@ -77,6 +77,25 @@ def _validate_screening_inputs(table: pd.DataFrame, fmeta: pd.DataFrame) -> pd.D
             raise ValueError("Intensity column " + str(feature_id) + " is entirely missing; screening cannot continue.")
         clean[feature_id] = values
 
+    intensity = clean[matched_ids].astype(float)
+    positive_per_sample = (intensity > 0).sum(axis=1)
+    minimum_positive = (len(matched_ids) // 2) + 1
+    if (positive_per_sample < minimum_positive).any():
+        bad_ids = clean.loc[positive_per_sample < minimum_positive, "sample_id"].astype(str).head(5).tolist()
+        raise ValueError(
+            "Too many zero or missing analyte signals for PQN normalization in sample(s): "
+            + ", ".join(bad_ids)
+        )
+    if (intensity.max(axis=0) <= 0).any():
+        raise ValueError("At least one annotated analyte has no positive signal in the uploaded batch.")
+
+    if "batch" in clean and clean["batch"].nunique(dropna=False) > 1:
+        if clean["batch"].isna().any() or clean["batch"].astype(str).str.strip().eq("").any():
+            raise ValueError("Batch labels must be present for every sample when multiple batches are supplied.")
+        for batch_name, batch_frame in clean.groupby("batch", dropna=False):
+            if (batch_frame[matched_ids].median(axis=0) <= 0).any():
+                raise ValueError("Batch " + str(batch_name) + " has a zero median for an annotated analyte; batch correction is unsafe.")
+
     clean["sample_id"] = sample_ids.astype(str)
     return clean
 
