@@ -39,7 +39,12 @@ with st.sidebar:
                        "example_feature_table.csv")
 
 table = pd.read_csv(up) if up else pd.read_csv(ROOT / "data/raw/example_feature_table.csv")
-res = screen(table, fmeta, B)
+try:
+    res = screen(table, fmeta, B)
+except ValueError as exc:
+    st.error(f"Input validation failed: {exc}")
+    st.info("Expected format: one unique sample_id per row and non-negative numeric peak intensities.")
+    st.stop()
 
 c1, c2, c3 = st.columns(3)
 c1.metric("Samples screened", len(res))
