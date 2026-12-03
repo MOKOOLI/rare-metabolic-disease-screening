@@ -16,8 +16,8 @@ from src.screening import load_bundle, screen  # noqa: E402
 
 st.set_page_config(page_title="Rare IEM Screening AI", page_icon="🧬", layout="wide")
 st.title("🧬 Rare metabolic disease screening (LC-HR-MS)")
-st.caption("Research prototype on synthetic data. NOT a medical device. Every HIGH RISK call must be "
-           "reviewed by a clinical biochemist on the raw spectra before any clinical action.")
+st.caption("Research prototype on synthetic data. NOT a medical device. The model score is not a calibrated clinical probability. "
+           "Every HIGH RISK call and every analytical QC warning requires specialist review before any clinical action.")
 
 
 @st.cache_resource
@@ -46,10 +46,11 @@ except ValueError as exc:
     st.info("Expected format: one unique sample_id per row and non-negative numeric peak intensities.")
     st.stop()
 
-c1, c2, c3 = st.columns(3)
+c1, c2, c3, c4 = st.columns(4)
 c1.metric("Samples screened", len(res))
 c2.metric("High risk", int(res.call.str.startswith("HIGH").sum()))
 c3.metric("Low risk", int((res.call == "low risk").sum()))
+c4.metric("QC review", int((res.analytical_qc_status == "REVIEW").sum()))
 
 st.subheader("Results")
 st.dataframe(res.style.apply(lambda r: ["background-color:#fde2e1" if r.call.startswith("HIGH") else ""] * len(r), axis=1),
