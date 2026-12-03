@@ -16,8 +16,10 @@ from src.screening import load_bundle, screen  # noqa: E402
 
 st.set_page_config(page_title="Rare IEM Screening AI", page_icon="🧬", layout="wide")
 st.title("🧬 Rare metabolic disease screening (LC-HR-MS)")
-st.caption("Research prototype on synthetic data. NOT a medical device. The model score is not a calibrated clinical probability. "
-           "Every HIGH RISK call and every analytical QC warning requires specialist review before any clinical action.")
+st.caption(
+    "Research prototype on synthetic data. NOT a medical device. The model score is not a calibrated clinical probability. "
+    "Every HIGH RISK call and every analytical QC warning requires specialist review before any clinical action."
+)
 
 
 @st.cache_resource
@@ -35,8 +37,11 @@ with st.sidebar:
     st.write(f"Tier 2: **{B['tier2_name']}** re-ranks tier-1 positives (threshold `{B['tier2_threshold']:.3f}`)")
     st.write(f"Stand-alone risk score: {B['model_name']}")
     up = st.file_uploader("Upload LC-HR-MS feature table (CSV)", type="csv")
-    st.download_button("Download example table", (ROOT / "data/raw/example_feature_table.csv").read_bytes(),
-                       "example_feature_table.csv")
+    st.download_button(
+        "Download example table",
+        (ROOT / "data/raw/example_feature_table.csv").read_bytes(),
+        "example_feature_table.csv",
+    )
 
 table = pd.read_csv(up) if up else pd.read_csv(ROOT / "data/raw/example_feature_table.csv")
 try:
@@ -46,31 +51,96 @@ except ValueError as exc:
     st.info("Expected format: one unique sample_id per row and non-negative numeric peak intensities.")
     st.stop()
 
+high_risk_mask = res.call.astype(str).str.startswith("HIGH")
+qc_review_mask = res.analytical_qc_status.eq("REVIEW")
+review_mask = high_risk_mask | qc_review_mask
+
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Samples screened", len(res))
-c2.metric("High risk", int(res.call.str.startswith("HIGH").sum()))
+c2.metric("High risk", int(high_risk_mask.sum()))
 c3.metric("Low risk", int((res.call == "low risk").sum()))
-c4.metric("QC review", int((res.analytical_qc_status == "REVIEW").sum()))
+c4.metric("QC review", int(qc_review_mask.sum()))
 
 st.subheader("Results")
-st.dataframe(res.style.apply(lambda r: ["background-color:#fde2e1" if r.call.startswith("HIGH") else ""] * len(r), axis=1),
-             use_container_width=True)
+filter_col1, filter_col2 = st.columns([2, 1])
+with filter_col1:
+    sample_query = st.text_input("Search sample ID", placeholder="Enter all or part of a sample ID")
+with filter_col2:
+    status_filter = st.selectbox("Show", ["All samples", "High risk", "QC review", "Review queue", "Low risk"])
+
+visible = res.copy()
+if sample_query.strip():
+    visible = visible[visible.sample_id.astype(str).str.contains(sample_query.strip(), case=False, na=False)]
+if status_filter == "High risk":
+    visible = visible[high_risk_mask.loc[visible.index]]
+elif status_filter == "QC review":
+    visible = visible[qc_review_mask.loc[visible.index]]
+elif status_filter == "Review queue":
+    visible = visible[review_mask.loc[visible.index]]
+elif status_filter == "Low risk":
+    visible = visible[visible.call.eq("low risk")]
+
+st.caption(f"Showing {len(visible)} of {len(res)} samples")
+st.dataframe(
+    visible.style.apply(
+        lambda r: ["background-color:#fde2e1" if str(r.call).startswith("HIGH") else ""] * len(r),
+        axis=1,
+    ),
+    use_container_width=True,
+)
+st.download_button(
+    "Download displayed results (CSV)",
+    visible.to_csv(index=False).encode("utf-8-sig"),
+    "screening_results_filtered.csv",
+    mime="text/csv",
+)
+st.download_button(
+    "Download complete batch results (CSV)",
+    res.to_csv(index=False).encode("utf-8-sig"),
+    "screening_results_all.csv",
+    mime="text/csv",
+)
 
 st.subheader("👩‍🔬 Specialist review queue (human-in-the-loop)")
-queue = res[res.call.str.startswith("HIGH")]
+queue = res.loc[review_mask].copy()
+if queue.empty:
+    st.success("No samples currently meet the configured high-risk or analytical-QC review criteria.")
+else:
+    st.caption("Queue includes high-risk model calls and/or analytical QC warnings. A QC warning is not itself a disease-risk classification.")
+    for _, r in queue.iterrows():
+        reasons = []
+        if str(r.call).startswith("HIGH"):
+            reasons.append("model high-risk flag")
+        if r.analytical_qc_status == "REVIEW":
+            reasons.append("analytical QC warning")
+        reason_text = " + ".join(reasons)
+        with st.expander(f"{r.sample_id} | {reason_text} | score {r.risk_score:.2f}"):
+            st.write("**Suspected disorder (model output):**", r.suspected_disorder)
+            st.write("**Key abnormalities:**", r.key_abnormalities or "none above |z|>=3")
+            st.write(
+                f"**Analytical QC:** {r.analytical_qc_status} — "
+                f"{r.signal_completeness_pct:.1f}% signal completeness; "
+                f"{r.missing_peak_count} missing peaks; {r.zero_intensity_count} zero signals."
+            )
+            st.write("Check peak shape, isotope pattern, MS/MS match, retention time, and internal-standard recovery.")
+            col_a, col_b, col_c = st.columns(3)
+            for col, label in [
+                (col_a, "Confirm: refer for diagnostic test"),
+                (col_b, "Reject: analytical artefact"),
+                (col_c, "Request repeat sample"),
+            ]:
+                if col.button(label, key=f"{r.sample_id}-{label}"):
+                    st.session_state.decisions.append(
+                        {"sample_id": r.sample_id, "decision": label,
+                         "time": datetime.now().isoformat(timespec="seconds")}
+                    )
+
 if "decisions" not in st.session_state:
     st.session_state.decisions = []
-for _, r in queue.iterrows():
-    with st.expander(f"{r.sample_id}  |  risk {r.risk_score:.2f}  |  suspected: {r.suspected_disorder}"):
-        st.write("**Key abnormalities:**", r.key_abnormalities or "none above |z|>=3")
-        st.write("Check: peak shape, isotope pattern, MS/MS match, RT, internal standard recovery.")
-        col_a, col_b, col_c = st.columns(3)
-        for col, label in [(col_a, "Confirm: refer for diagnostic test"), (col_b, "Reject: analytical artefact"),
-                           (col_c, "Request repeat sample")]:
-            if col.button(label, key=f"{r.sample_id}-{label}"):
-                st.session_state.decisions.append({"sample_id": r.sample_id, "decision": label,
-                                                   "time": datetime.now().isoformat(timespec="seconds")})
 if st.session_state.decisions:
     log = pd.DataFrame(st.session_state.decisions)
-    st.write("Audit trail"); st.dataframe(log)
-    st.download_button("Export audit log", log.to_csv(index=False), "review_audit_log.csv")
+    st.write("Review activity log (current session only)")
+    st.dataframe(log, use_container_width=True)
+    st.download_button("Export review activity log", log.to_csv(index=False).encode("utf-8-sig"),
+                       "review_activity_log.csv", mime="text/csv")
+    st.info("This demo keeps review activity in Streamlit session state; it is not yet a durable, database-backed audit trail.")
