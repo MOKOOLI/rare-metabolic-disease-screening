@@ -109,6 +109,19 @@ def screen(table: pd.DataFrame, fmeta: pd.DataFrame, bundle) -> pd.DataFrame:
     if F.empty or not np.isfinite(F.to_numpy(dtype=float)).all():
         raise ValueError("Preprocessing produced invalid model features; review input data and QC.")
     risk = score(bundle["model"], F)
+    matched_ids = bundle["annotation"].loc[bundle["annotation"]["matched"], "feature_id"].dropna().tolist()
+    raw_intensity = table[matched_ids].apply(pd.to_numeric, errors="coerce")
+    missing_counts = raw_intensity.isna().sum(axis=1)
+    zero_counts = raw_intensity.eq(0).sum(axis=1)
+    completeness = 100.0 * (len(matched_ids) - missing_counts) / max(len(matched_ids), 1)
+    qc_flags = []
+    for missing, zeros in zip(missing_counts, zero_counts):
+        flags = []
+        if missing:
+            flags.append("missing_peak_values")
+        if zeros:
+            flags.append("zero_intensity_values")
+        qc_flags.append("; ".join(flags))
     tier1 = np.zeros(len(F), dtype=bool)
     for col in bundle["control_reference"].columns:
         tier1 |= F[col].values > np.percentile(bundle["control_reference"][col], 99.5)
@@ -123,6 +136,12 @@ def screen(table: pd.DataFrame, fmeta: pd.DataFrame, bundle) -> pd.DataFrame:
         out.append({
             "sample_id": sid,
             "risk_score": float(risk[i]),
+            "risk_score_interpretation": "model score; not a calibrated clinical probability",
+            "analytical_qc_status": "REVIEW" if qc_flags[i] else "PASS",
+            "analytical_qc_flags": qc_flags[i],
+            "missing_peak_count": int(missing_counts.iloc[i]),
+            "zero_intensity_count": int(zero_counts.iloc[i]),
+            "signal_completeness_pct": float(completeness.iloc[i]),
             "tier1_cutoff_flag": bool(tier1[i]),
             "call": "HIGH RISK - specialist review" if high else "low risk",
             "suspected_disorder": DISORDERS[classes[j]]["label"] if high else "",
