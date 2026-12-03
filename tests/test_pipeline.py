@@ -60,3 +60,37 @@ def test_threshold_hits_target_sensitivity():
     s = np.r_[rng.normal(0, 1, 1000), rng.normal(3, 1, 100)]
     thr = threshold_for_sensitivity(y, s, 0.95)
     assert (s[y == 1] >= thr).mean() >= 0.95
+
+
+def test_screening_input_rejects_duplicate_sample_ids():
+    _, _, table, fmeta = _small()
+    table.loc[1, "sample_id"] = table.loc[0, "sample_id"]
+    with pytest.raises(ValueError, match="unique"):
+        _validate_screening_inputs(table, fmeta)
+
+
+def test_screening_input_rejects_negative_intensities():
+    _, _, table, fmeta = _small()
+    matched = annotate_features(fmeta)
+    feature_id = matched.loc[matched.matched, "feature_id"].iloc[0]
+    table.loc[0, feature_id] = -1
+    with pytest.raises(ValueError, match="negative"):
+        _validate_screening_inputs(table, fmeta)
+
+
+def test_screening_input_rejects_entirely_missing_analyte():
+    _, _, table, fmeta = _small()
+    matched = annotate_features(fmeta)
+    feature_id = matched.loc[matched.matched, "feature_id"].iloc[0]
+    table[feature_id] = np.nan
+    with pytest.raises(ValueError, match="entirely missing"):
+        _validate_screening_inputs(table, fmeta)
+
+
+def test_screening_input_allows_individual_missing_peaks():
+    _, _, table, fmeta = _small()
+    matched = annotate_features(fmeta)
+    feature_id = matched.loc[matched.matched, "feature_id"].iloc[0]
+    table.loc[0, feature_id] = np.nan
+    clean = _validate_screening_inputs(table, fmeta)
+    assert clean[feature_id].isna().sum() == 1
