@@ -1,14 +1,13 @@
-"""Inference API used by the Streamlit app and by downstream scripts."""
+"""Inference API used by the Streamlit app and downstream scripts."""
 from __future__ import annotations
 
 from pathlib import Path
-
 import joblib
 import numpy as np
 import pandas as pd
 
 from .config import DISORDERS
-from .preprocessing import preprocess_table
+from .preprocessing import annotate_features, preprocess_table
 from .explain import patient_abnormalities
 from .model import score
 
@@ -19,11 +18,77 @@ def load_bundle(path=DEFAULT_BUNDLE):
     return joblib.load(path)
 
 
+def _validate_screening_inputs(table: pd.DataFrame, fmeta: pd.DataFrame) -> pd.DataFrame:
+    """Validate uploaded data. Individual missing peaks are allowed; all-missing
+    matched analytes are rejected because their values cannot be recovered safely.
+    """
+    if not isinstance(table, pd.DataFrame) or table.empty:
+        raise ValueError("The feature table must be a non-empty table.")
+    if not isinstance(fmeta, pd.DataFrame) or fmeta.empty:
+        raise ValueError("Feature metadata must be a non-empty table.")
+    if not table.columns.is_unique or not fmeta.columns.is_unique:
+        raise ValueError("Input contains duplicate column names.")
+    if "sample_id" not in table.columns:
+        raise ValueError("The feature table must contain a sample_id column.")
+
+    required_meta = {"feature_id", "mz", "rt"}
+    missing_meta = sorted(required_meta - set(fmeta.columns))
+    if missing_meta:
+        raise ValueError("Feature metadata is missing required columns: " + ", ".join(missing_meta))
+    if fmeta["feature_id"].isna().any() or fmeta["feature_id"].astype(str).str.strip().eq("").any():
+        raise ValueError("Feature metadata contains an empty feature_id.")
+    if fmeta["feature_id"].duplicated().any():
+        raise ValueError("Feature metadata contains duplicate feature_id values.")
+
+    meta = fmeta.copy()
+    for col in ("mz", "rt"):
+        meta[col] = pd.to_numeric(meta[col], errors="coerce")
+        if not np.isfinite(meta[col].to_numpy(dtype=float)).all():
+            raise ValueError("Feature metadata column " + col + " must contain finite numeric values.")
+    if (meta["mz"] <= 0).any() or (meta["rt"] < 0).any():
+        raise ValueError("Feature metadata requires m/z > 0 and retention time >= 0.")
+
+    sample_ids = table["sample_id"]
+    if sample_ids.isna().any() or sample_ids.astype(str).str.strip().eq("").any():
+        raise ValueError("Every sample must have a non-empty sample_id.")
+    if sample_ids.astype(str).duplicated().any():
+        raise ValueError("Sample IDs must be unique within an uploaded batch.")
+
+    annotation = annotate_features(meta)
+    matched_ids = annotation.loc[annotation["matched"], "feature_id"].dropna().tolist()
+    missing_features = [fid for fid in matched_ids if fid not in table.columns]
+    if missing_features:
+        preview = ", ".join(map(str, missing_features[:5]))
+        suffix = " ..." if len(missing_features) > 5 else ""
+        raise ValueError("Feature table is missing annotated intensity columns: " + preview + suffix)
+
+    clean = table.copy()
+    for feature_id in matched_ids:
+        values = pd.to_numeric(clean[feature_id], errors="coerce")
+        invalid_text = clean[feature_id].notna() & values.isna()
+        if invalid_text.any():
+            raise ValueError("Intensity column " + str(feature_id) + " contains non-numeric values.")
+        arr = values.to_numpy(dtype=float)
+        if np.isinf(arr).any():
+            raise ValueError("Intensity column " + str(feature_id) + " contains infinite values.")
+        if (values.dropna() < 0).any():
+            raise ValueError("Intensity column " + str(feature_id) + " contains negative values.")
+        if values.isna().all():
+            raise ValueError("Intensity column " + str(feature_id) + " is entirely missing; screening cannot continue.")
+        clean[feature_id] = values
+
+    clean["sample_id"] = sample_ids.astype(str)
+    return clean
+
+
 def screen(table: pd.DataFrame, fmeta: pd.DataFrame, bundle) -> pd.DataFrame:
     """Screen a batch of samples. Returns one row per sample with risk + reasons."""
+    table = _validate_screening_inputs(table, fmeta)
     logX, _, _ = preprocess_table(table, fmeta, annotation=bundle["annotation"],
                                   pqn_reference=bundle["pqn_reference"])
     F = bundle["builder"].transform(logX)[bundle["feature_names"]]
+    if F.empty or not np.isfinite(F.to_numpy(dtype=float)).all():
+        raise ValueError("Preprocessing produced invalid model features; review input data and QC.")
     risk = score(bundle["model"], F)
     tier1 = np.zeros(len(F), dtype=bool)
     for col in bundle["control_reference"].columns:
