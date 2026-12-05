@@ -8,7 +8,7 @@ import pandas as pd
 
 from .config import DISORDERS
 from .preprocessing import annotate_features, preprocess_table
-from .explain import patient_abnormalities, patient_pathway_evidence
+from .explain import patient_abnormalities, patient_pathway_evidence, summarize_evidence_domains
 from .model import score
 
 DEFAULT_BUNDLE = Path(__file__).resolve().parents[1] / "models" / "screening_bundle.joblib"
@@ -143,15 +143,13 @@ def screen(table: pd.DataFrame, fmeta: pd.DataFrame, bundle) -> pd.DataFrame:
         )
         j = int(np.argmax(disorder_proba[i]))
         high = bool(tier2[i])
-        evidence_domains = []
-        if bool(tier1[i]):
-            evidence_domains.append("model_tier1")
-        if high:
-            evidence_domains.append("model_tier2")
-        if metabolite_abnormality_count or ratio_abnormality_count:
-            evidence_domains.append("biochemical_deviation")
-        if qc_flags[i]:
-            evidence_domains.append("analytical_qc")
+        evidence_summary = summarize_evidence_domains(
+            bool(tier1[i]),
+            high,
+            metabolite_abnormality_count,
+            ratio_abnormality_count,
+            qc_flags[i],
+        )
         out.append({
             "sample_id": sid,
             "risk_score": float(risk[i]),
@@ -172,6 +170,9 @@ def screen(table: pd.DataFrame, fmeta: pd.DataFrame, bundle) -> pd.DataFrame:
             "ratio_abnormality_count": ratio_abnormality_count,
             "pathway_count": int(len(pathway_report)),
             "strongest_pathway_deviation_abs_z": strongest_pathway_deviation,
-            "evidence_domains": "; ".join(evidence_domains) if evidence_domains else "no_configured_flags",
+            "model_evidence": evidence_summary["model_evidence"],
+            "biochemical_evidence": evidence_summary["biochemical_evidence"],
+            "analytical_qc_evidence": evidence_summary["analytical_qc_evidence"],
+            "evidence_domains": evidence_summary["evidence_domains"],
         })
     return pd.DataFrame(out)
