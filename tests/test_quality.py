@@ -18,7 +18,7 @@ def test_batch_qc_reports_missing_zero_and_detected_signals():
     assert summary["sample_count"] == 2
     assert summary["annotated_feature_count"] == 3
     assert summary["batch_count"] == 2
-    assert summary["detected_signal_pct"] == pytest.approx(83.3, abs=0.1)
+    assert summary["detected_signal_pct"] == pytest.approx(66.7, abs=0.1)
     assert summary["missing_peak_pct"] == pytest.approx(16.7, abs=0.1)
     assert summary["zero_intensity_pct"] == pytest.approx(16.7, abs=0.1)
     assert samples.loc[0, "missing_peak_count"] == 1
