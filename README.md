@@ -120,6 +120,15 @@ streamlit run app/streamlit_app.py
 └── tests/
 ```
 
+## Evidence-domain review
+
+Each screening result now reports three separate evidence domains:
+- **Model evidence:** whether the configured tier-1 cutoff and/or tier-2 model flag fired. The score remains an uncalibrated model output, not a clinical probability.
+- **Biochemical evidence:** the top displayed metabolite and diagnostic-ratio deviations, with pathway groupings shown separately as descriptive context.
+- **Analytical QC evidence:** missing peak and zero-intensity flags, kept separate from disease-related evidence.
+
+A QC warning alone does not create a model or biochemical flag. These are transparent research-review descriptors, not a validated clinical decision rule.
+
 ## Pathway-level explanation
 
 For each reviewed sample, the screening result now groups robust-z metabolite deviations (absolute z-score ≥ 2 by default) under the corresponding biochemical pathway. The review card displays the measured metabolite, direction of deviation and robust z-score so a specialist can inspect the evidence behind the pathway grouping.
