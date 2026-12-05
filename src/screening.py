@@ -8,7 +8,7 @@ import pandas as pd
 
 from .config import DISORDERS
 from .preprocessing import annotate_features, preprocess_table
-from .explain import patient_abnormalities
+from .explain import patient_abnormalities, patient_pathway_evidence
 from .model import score
 
 DEFAULT_BUNDLE = Path(__file__).resolve().parents[1] / "models" / "screening_bundle.joblib"
@@ -131,6 +131,11 @@ def screen(table: pd.DataFrame, fmeta: pd.DataFrame, bundle) -> pd.DataFrame:
     out = []
     for i, sid in enumerate(F.index):
         top = patient_abnormalities(F.iloc[i])
+        pathway_report = patient_pathway_evidence(F.iloc[i])
+        pathway_text = " | ".join(
+            f"{row.pathway}: {row.evidence}"
+            for row in pathway_report.itertuples()
+        )
         j = int(np.argmax(disorder_proba[i]))
         high = bool(tier2[i])
         out.append({
@@ -148,5 +153,6 @@ def screen(table: pd.DataFrame, fmeta: pd.DataFrame, bundle) -> pd.DataFrame:
             "disorder_confidence": float(disorder_proba[i, j]) if high else np.nan,
             "key_abnormalities": "; ".join(f"{a} {d} (z={z})" for a, d, z in
                                            zip(top["analyte"], top["direction"], top["robust_z"])),
+            "pathway_evidence": pathway_text,
         })
     return pd.DataFrame(out)
