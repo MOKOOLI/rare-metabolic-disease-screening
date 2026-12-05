@@ -120,6 +120,12 @@ streamlit run app/streamlit_app.py
 └── tests/
 ```
 
+## Analytical QC workspace
+
+The screening app also reports batch-level signal availability for the annotated LC-HR-MS features. It separates detected positive signals, missing peak values and zero-intensity values; summarizes acquisition-batch count; and provides a per-sample QC export with detected-feature count, signal completeness, median positive intensity and total ion signal.
+
+These descriptors are analytical review aids only. They are not disease-risk estimates, do not establish specimen acceptability, and must be interpreted using laboratory- and instrument-specific QC procedures.
+
 ## Path to clinical validation (what would be needed before real use)
 
 1. Retrospective validation on real, confirmed cases from an accredited screening lab, with prevalence-weighted PPV.
