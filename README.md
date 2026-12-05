@@ -120,6 +120,12 @@ streamlit run app/streamlit_app.py
 └── tests/
 ```
 
+## Structured case-review export
+
+The specialist review queue can export a per-sample JSON report containing separate model, biochemical and analytical-QC sections, review reasons, and explicit interpretation limits. The report preserves uncalibrated model outputs as model outputs and does not calculate a combined score across evidence domains. A QC warning by itself does not create a model or biochemical finding.
+
+The JSON is a portable research-review artifact, not a diagnostic report or a clinical clearance. The review activity log remains session-only in this prototype.
+
 ## Evidence-domain review
 
 Each screening result now reports three separate evidence domains:
