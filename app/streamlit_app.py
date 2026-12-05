@@ -129,6 +129,19 @@ st.download_button(
     mime="text/csv",
 )
 
+st.subheader("Individual case report")
+st.caption("Export a structured JSON review artifact for any sample, including samples without configured review flags.")
+selected_sample_id = st.selectbox("Select sample for case report", res.sample_id.astype(str).tolist())
+selected_case = res.loc[res.sample_id.astype(str).eq(selected_sample_id)].iloc[0]
+selected_report = build_case_review_report(selected_case)
+st.download_button(
+    "Export selected case report (JSON)",
+    json.dumps(selected_report, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8"),
+    f"case_review_{selected_sample_id}.json",
+    mime="application/json",
+    key="selected-case-report",
+)
+
 st.subheader("👩‍🔬 Specialist review queue (human-in-the-loop)")
 if "decisions" not in st.session_state:
     st.session_state.decisions = []
