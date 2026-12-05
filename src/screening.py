@@ -136,8 +136,22 @@ def screen(table: pd.DataFrame, fmeta: pd.DataFrame, bundle) -> pd.DataFrame:
             f"{row.pathway}: {row.evidence}"
             for row in pathway_report.itertuples()
         )
+        metabolite_abnormality_count = int((top["type"] == "metabolite").sum())
+        ratio_abnormality_count = int((top["type"] == "ratio").sum())
+        strongest_pathway_deviation = (
+            float(pathway_report["max_abs_z"].max()) if not pathway_report.empty else np.nan
+        )
         j = int(np.argmax(disorder_proba[i]))
         high = bool(tier2[i])
+        evidence_domains = []
+        if bool(tier1[i]):
+            evidence_domains.append("model_tier1")
+        if high:
+            evidence_domains.append("model_tier2")
+        if metabolite_abnormality_count or ratio_abnormality_count:
+            evidence_domains.append("biochemical_deviation")
+        if qc_flags[i]:
+            evidence_domains.append("analytical_qc")
         out.append({
             "sample_id": sid,
             "risk_score": float(risk[i]),
@@ -154,5 +168,10 @@ def screen(table: pd.DataFrame, fmeta: pd.DataFrame, bundle) -> pd.DataFrame:
             "key_abnormalities": "; ".join(f"{a} {d} (z={z})" for a, d, z in
                                            zip(top["analyte"], top["direction"], top["robust_z"])),
             "pathway_evidence": pathway_text,
+            "metabolite_abnormality_count": metabolite_abnormality_count,
+            "ratio_abnormality_count": ratio_abnormality_count,
+            "pathway_count": int(len(pathway_report)),
+            "strongest_pathway_deviation_abs_z": strongest_pathway_deviation,
+            "evidence_domains": "; ".join(evidence_domains) if evidence_domains else "no_configured_flags",
         })
     return pd.DataFrame(out)
