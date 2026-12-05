@@ -90,3 +90,40 @@ def patient_pathway_evidence(z_row: pd.Series, cutoff: float = 2.0) -> pd.DataFr
             "feature_count": int(len(group)),
         })
     return pd.DataFrame(grouped).sort_values("max_abs_z", ascending=False).reset_index(drop=True)
+
+
+def summarize_evidence_domains(
+    tier1_flag: bool,
+    tier2_flag: bool,
+    metabolite_abnormality_count: int,
+    ratio_abnormality_count: int,
+    analytical_qc_flags: str,
+) -> dict:
+    """Keep model, biochemical and analytical evidence domains distinct."""
+    counts = (metabolite_abnormality_count, ratio_abnormality_count)
+    if any(not isinstance(value, (int, np.integer)) or value < 0 for value in counts):
+        raise ValueError("Abnormality counts must be non-negative integers.")
+    model_flags = []
+    if tier1_flag:
+        model_flags.append("tier1_cutoff")
+    if tier2_flag:
+        model_flags.append("tier2_model")
+    biochemical_flags = []
+    if metabolite_abnormality_count:
+        biochemical_flags.append("metabolite_deviation")
+    if ratio_abnormality_count:
+        biochemical_flags.append("diagnostic_ratio_deviation")
+    qc_flags = [flag.strip() for flag in str(analytical_qc_flags).split(";") if flag.strip()]
+    domains = []
+    if model_flags:
+        domains.append("model")
+    if biochemical_flags:
+        domains.append("biochemical")
+    if qc_flags:
+        domains.append("analytical_qc")
+    return {
+        "model_evidence": "; ".join(model_flags) or "none",
+        "biochemical_evidence": "; ".join(biochemical_flags) or "none",
+        "analytical_qc_evidence": "; ".join(qc_flags) or "none",
+        "evidence_domains": "; ".join(domains) or "no_configured_flags",
+    }
