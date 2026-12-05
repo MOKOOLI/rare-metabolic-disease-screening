@@ -182,14 +182,6 @@ else:
                 f"{r.missing_peak_count} missing peaks; {r.zero_intensity_count} zero signals."
             )
             st.write("Check peak shape, isotope pattern, MS/MS match, retention time, and internal-standard recovery.")
-            case_report = build_case_review_report(r)
-            st.download_button(
-                "Export structured case review (JSON)",
-                json.dumps(case_report, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8"),
-                f"case_review_{r.sample_id}.json",
-                mime="application/json",
-                key=f"case-report-{r.sample_id}",
-            )
             col_a, col_b, col_c = st.columns(3)
             for col, label in [
                 (col_a, "Confirm: refer for diagnostic test"),
