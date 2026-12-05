@@ -120,6 +120,12 @@ streamlit run app/streamlit_app.py
 └── tests/
 ```
 
+## Pathway-level explanation
+
+For each reviewed sample, the screening result now groups robust-z metabolite deviations (absolute z-score ≥ 2 by default) under the corresponding biochemical pathway. The review card displays the measured metabolite, direction of deviation and robust z-score so a specialist can inspect the evidence behind the pathway grouping.
+
+This is a descriptive research aid based on the model's training-control reference. It does not infer pathway flux, establish a causal mechanism, or diagnose an inborn error of metabolism. Diagnostic ratios and model class scores should be interpreted separately and require independent laboratory confirmation.
+
 ## Analytical QC workspace
 
 The screening app also reports batch-level signal availability for the annotated LC-HR-MS features. It separates detected positive signals, missing peak values and zero-intensity values; summarizes acquisition-batch count; and provides a per-sample QC export with detected-feature count, signal completeness, median positive intensity and total ion signal.
