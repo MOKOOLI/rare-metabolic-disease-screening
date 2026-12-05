@@ -144,6 +144,14 @@ else:
         reason_text = " + ".join(reasons)
         with st.expander(f"{r.sample_id} | {reason_text} | score {r.risk_score:.2f}"):
             st.write("**Suspected disorder (model output):**", r.suspected_disorder)
+            st.markdown("**Evidence breakdown**")
+            evidence_a, evidence_b, evidence_c = st.columns(3)
+            evidence_a.metric("Model flags", 2 if "tier2_model" in r.model_evidence else (1 if "tier1_cutoff" in r.model_evidence else 0))
+            evidence_b.metric("Biochemical deviations", int(r.metabolite_abnormality_count + r.ratio_abnormality_count))
+            evidence_c.metric("Pathway groups", int(r.pathway_count))
+            st.write("**Model evidence:**", r.model_evidence)
+            st.write("**Biochemical evidence:**", r.biochemical_evidence)
+            st.write("**Analytical QC evidence:**", r.analytical_qc_evidence)
             st.write("**Key abnormalities:**", r.key_abnormalities or "none above |z|>=3")
             st.write(
                 "**Pathway context (research explanation):**",
