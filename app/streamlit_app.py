@@ -147,7 +147,7 @@ else:
             st.markdown("**Evidence breakdown**")
             evidence_a, evidence_b, evidence_c = st.columns(3)
             evidence_a.metric("Model flags", 2 if "tier2_model" in r.model_evidence else (1 if "tier1_cutoff" in r.model_evidence else 0))
-            evidence_b.metric("Biochemical deviations", int(r.metabolite_abnormality_count + r.ratio_abnormality_count))
+            evidence_b.metric("Top biochemical findings", int(r.metabolite_abnormality_count + r.ratio_abnormality_count))
             evidence_c.metric("Pathway groups", int(r.pathway_count))
             st.write("**Model evidence:**", r.model_evidence)
             st.write("**Biochemical evidence:**", r.biochemical_evidence)
