@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 from src.screening import load_bundle, screen  # noqa: E402
 from src.quality import build_batch_qc_report  # noqa: E402
 from src.review_report import build_case_review_report  # noqa: E402
+from src.cohort_intelligence import build_cohort_summary, cluster_cohort  # noqa: E402
 
 st.set_page_config(page_title="Rare IEM Screening AI", page_icon="🧬", layout="wide")
 st.title("🧬 Rare metabolic disease screening (LC-HR-MS)")
@@ -88,6 +89,59 @@ with st.expander("Batch QC details", expanded=False):
         "sample_level_analytical_qc.csv",
         mime="text/csv",
     )
+
+st.subheader("Cohort intelligence")
+st.caption(
+    "Exploratory cohort descriptors only. Model outputs and analytical QC remain separate; "
+    "unsupervised clusters use annotated measured intensities, not disease labels or model calls."
+)
+cohort_summary, pathway_recurrence = build_cohort_summary(res)
+cohort_a, cohort_b, cohort_c, cohort_d = st.columns(4)
+cohort_a.metric("Cohort size", cohort_summary["sample_count"])
+cohort_b.metric("Model high flags", cohort_summary["model_high_flag_count"])
+cohort_c.metric("QC review flags", cohort_summary["analytical_qc_review_count"])
+cohort_d.metric("Both flag types", cohort_summary["both_model_and_qc_count"])
+st.write(
+    "**Model-score distribution (uncalibrated):** "
+    f"median {cohort_summary['risk_score_median']:.3f} "
+    f"(IQR {cohort_summary['risk_score_q1']:.3f}–{cohort_summary['risk_score_q3']:.3f})"
+)
+st.caption(cohort_summary["risk_score_interpretation"])
+if not pathway_recurrence.empty:
+    st.markdown("**Recurring pathway evidence (descriptive)**")
+    st.dataframe(pathway_recurrence, use_container_width=True, hide_index=True)
+else:
+    st.info("No pathway-level evidence met the configured descriptive threshold in this cohort.")
+
+with st.expander("Exploratory intensity-pattern clustering", expanded=False):
+    st.caption(
+        "Requires at least six samples. Intensities are log1p-transformed, median-imputed and robust-scaled; "
+        "K-means groups similar measured profiles. PCA coordinates are a visualization aid only."
+    )
+    try:
+        cluster_assignments, cluster_metadata = cluster_cohort(table, matched_feature_ids)
+        st.write(
+            f"**{cluster_metadata['cluster_count']} exploratory clusters** · "
+            f"{cluster_metadata['sample_count']} samples · "
+            f"{cluster_metadata['feature_count']} variable annotated features · "
+            f"silhouette {cluster_metadata['silhouette_score']:.3f}"
+        )
+        st.scatter_chart(
+            cluster_assignments,
+            x="PC1",
+            y="PC2",
+            color="exploratory_cluster",
+        )
+        st.dataframe(cluster_assignments, use_container_width=True, hide_index=True)
+        st.download_button(
+            "Export exploratory cluster assignments (CSV)",
+            cluster_assignments.to_csv(index=False).encode("utf-8-sig"),
+            "exploratory_cohort_clusters.csv",
+            mime="text/csv",
+        )
+        st.caption(cluster_metadata["interpretation"])
+    except ValueError as exc:
+        st.info(f"Clustering unavailable for this cohort: {exc}")
 
 st.subheader("Results")
 filter_col1, filter_col2 = st.columns([2, 1])
