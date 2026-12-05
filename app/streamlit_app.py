@@ -3,6 +3,7 @@ Interactive screening demo with a human-in-the-loop review queue.
 
     streamlit run app/streamlit_app.py
 """
+import json
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -14,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src.screening import load_bundle, screen  # noqa: E402
 from src.quality import build_batch_qc_report  # noqa: E402
+from src.review_report import build_case_review_report  # noqa: E402
 
 st.set_page_config(page_title="Rare IEM Screening AI", page_icon="🧬", layout="wide")
 st.title("🧬 Rare metabolic disease screening (LC-HR-MS)")
@@ -167,6 +169,14 @@ else:
                 f"{r.missing_peak_count} missing peaks; {r.zero_intensity_count} zero signals."
             )
             st.write("Check peak shape, isotope pattern, MS/MS match, retention time, and internal-standard recovery.")
+            case_report = build_case_review_report(r)
+            st.download_button(
+                "Export structured case review (JSON)",
+                json.dumps(case_report, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8"),
+                f"case_review_{r.sample_id}.json",
+                mime="application/json",
+                key=f"case-report-{r.sample_id}",
+            )
             col_a, col_b, col_c = st.columns(3)
             for col, label in [
                 (col_a, "Confirm: refer for diagnostic test"),
