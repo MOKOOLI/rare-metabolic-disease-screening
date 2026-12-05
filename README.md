@@ -111,6 +111,7 @@ streamlit run app/streamlit_app.py
 │   ├── model.py                 model zoo, imbalance strategies, CV, screening metrics, cut-off baseline
 │   ├── explain.py               permutation importance, per-patient abnormalities, optional SHAP
 │   ├── screening.py             inference API (two-tier)
+│   ├── cohort_intelligence.py   exploratory cohort summaries and intensity-only clustering
 │   └── plots.py
 ├── app/streamlit_app.py         clinician-facing demo + review queue
 ├── notebooks/01-04              exploration → features → augmentation → evaluation
@@ -119,6 +120,14 @@ streamlit run app/streamlit_app.py
 ├── models/screening_bundle.joblib
 └── tests/
 ```
+
+## Cohort intelligence (exploratory)
+
+The workspace now summarizes cohort size, the median and interquartile range of uncalibrated model outputs, model high-flag counts, analytical-QC review counts, and the number of samples carrying both flag types. Recurring pathway evidence is counted descriptively across samples; it is not a pathway activity score.
+
+An optional unsupervised view clusters samples from annotated measured intensities only (log1p transform, median imputation, robust scaling, K-means) and displays a two-component PCA projection. The clustering does not use model scores, predicted disorders, or clinical calls as input. Cluster labels are similarity groupings, not disease classes, risk strata, or diagnoses. A silhouette score is shown only as an internal geometric summary, not as clinical validity.
+
+The cohort module requires at least six samples for clustering. Small or unsuitable cohorts receive an explanatory message instead of a forced result. The current demo continues to use synthetic cohort data unless a user uploads a feature table.
 
 ## Structured case-review export
 
