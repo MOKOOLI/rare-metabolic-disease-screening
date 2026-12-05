@@ -13,6 +13,7 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src.screening import load_bundle, screen  # noqa: E402
+from src.quality import build_batch_qc_report  # noqa: E402
 
 st.set_page_config(page_title="Rare IEM Screening AI", page_icon="🧬", layout="wide")
 st.title("🧬 Rare metabolic disease screening (LC-HR-MS)")
@@ -60,6 +61,31 @@ c1.metric("Samples screened", len(res))
 c2.metric("High risk", int(high_risk_mask.sum()))
 c3.metric("Low risk", int((res.call == "low risk").sum()))
 c4.metric("QC review", int(qc_review_mask.sum()))
+
+matched_feature_ids = B["annotation"].loc[B["annotation"]["matched"], "feature_id"].dropna().tolist()
+batch_qc, sample_qc = build_batch_qc_report(table, matched_feature_ids)
+
+st.subheader("Analytical quality overview")
+st.caption("Signal availability across annotated LC-HR-MS features. These are analytical QC descriptors, not disease-risk estimates.")
+q1, q2, q3, q4 = st.columns(4)
+q1.metric("Detected signal", f'{batch_qc["detected_signal_pct"]:.1f}%')
+q2.metric("Missing peaks", f'{batch_qc["missing_peak_pct"]:.1f}%')
+q3.metric("Zero-intensity peaks", f'{batch_qc["zero_intensity_pct"]:.1f}%')
+q4.metric("Acquisition batches", batch_qc["batch_count"])
+with st.expander("Batch QC details", expanded=False):
+    st.write({
+        "Samples": batch_qc["sample_count"],
+        "Annotated features": batch_qc["annotated_feature_count"],
+        "Samples with missing peaks": batch_qc["samples_with_missing_peaks"],
+        "Samples with zero signals": batch_qc["samples_with_zero_signals"],
+    })
+    st.dataframe(sample_qc, use_container_width=True)
+    st.download_button(
+        "Export sample-level QC report",
+        sample_qc.to_csv(index=False).encode("utf-8-sig"),
+        "sample_level_analytical_qc.csv",
+        mime="text/csv",
+    )
 
 st.subheader("Results")
 filter_col1, filter_col2 = st.columns([2, 1])
