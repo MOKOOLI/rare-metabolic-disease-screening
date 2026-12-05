@@ -146,6 +146,14 @@ else:
             st.write("**Suspected disorder (model output):**", r.suspected_disorder)
             st.write("**Key abnormalities:**", r.key_abnormalities or "none above |z|>=3")
             st.write(
+                "**Pathway context (research explanation):**",
+                r.pathway_evidence or "No annotated metabolite deviation met the pathway-evidence threshold."
+            )
+            st.caption(
+                "Pathway context groups measured deviations relative to the model's training controls. "
+                "It does not establish pathway flux or diagnose a disorder."
+            )
+            st.write(
                 f"**Analytical QC:** {r.analytical_qc_status} — "
                 f"{r.signal_completeness_pct:.1f}% signal completeness; "
                 f"{r.missing_peak_count} missing peaks; {r.zero_intensity_count} zero signals."
