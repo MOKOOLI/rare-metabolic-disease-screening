@@ -111,6 +111,7 @@ streamlit run app/streamlit_app.py
 │   ├── model.py                 model zoo, imbalance strategies, CV, screening metrics, cut-off baseline
 │   ├── explain.py               permutation importance, per-patient abnormalities, optional SHAP
 │   ├── screening.py             inference API (two-tier)
+│   ├── cohort_intelligence.py   exploratory cohort summaries and intensity-only clustering
 │   └── plots.py
 ├── app/streamlit_app.py         clinician-facing demo + review queue
 ├── notebooks/01-04              exploration → features → augmentation → evaluation
@@ -119,6 +120,41 @@ streamlit run app/streamlit_app.py
 ├── models/screening_bundle.joblib
 └── tests/
 ```
+
+## Cohort intelligence (exploratory)
+
+The workspace now summarizes cohort size, the median and interquartile range of uncalibrated model outputs, model high-flag counts, analytical-QC review counts, and the number of samples carrying both flag types. Recurring pathway evidence is counted descriptively across samples; it is not a pathway activity score.
+
+An optional unsupervised view clusters samples from annotated measured intensities only (log1p transform, median imputation, robust scaling, K-means) and displays a two-component PCA projection. The clustering does not use model scores, predicted disorders, or clinical calls as input. Cluster labels are similarity groupings, not disease classes, risk strata, or diagnoses. A silhouette score is shown only as an internal geometric summary, not as clinical validity.
+
+The cohort module requires at least six samples for clustering. Small or unsuitable cohorts receive an explanatory message instead of a forced result. The current demo continues to use synthetic cohort data unless a user uploads a feature table.
+
+## Structured case-review export
+
+The specialist review queue can export a per-sample JSON report containing separate model, biochemical and analytical-QC sections, review reasons, and explicit interpretation limits. The report preserves uncalibrated model outputs as model outputs and does not calculate a combined score across evidence domains. A QC warning by itself does not create a model or biochemical finding.
+
+The JSON is a portable research-review artifact, not a diagnostic report or a clinical clearance. The review activity log remains session-only in this prototype.
+
+## Evidence-domain review
+
+Each screening result now reports three separate evidence domains:
+- **Model evidence:** whether the configured tier-1 cutoff and/or tier-2 model flag fired. The score remains an uncalibrated model output, not a clinical probability.
+- **Biochemical evidence:** the top displayed metabolite and diagnostic-ratio deviations, with pathway groupings shown separately as descriptive context.
+- **Analytical QC evidence:** missing peak and zero-intensity flags, kept separate from disease-related evidence.
+
+A QC warning alone does not create a model or biochemical flag. These are transparent research-review descriptors, not a validated clinical decision rule.
+
+## Pathway-level explanation
+
+For each reviewed sample, the screening result now groups robust-z metabolite deviations (absolute z-score ≥ 2 by default) under the corresponding biochemical pathway. The review card displays the measured metabolite, direction of deviation and robust z-score so a specialist can inspect the evidence behind the pathway grouping.
+
+This is a descriptive research aid based on the model's training-control reference. It does not infer pathway flux, establish a causal mechanism, or diagnose an inborn error of metabolism. Diagnostic ratios and model class scores should be interpreted separately and require independent laboratory confirmation.
+
+## Analytical QC workspace
+
+The screening app also reports batch-level signal availability for the annotated LC-HR-MS features. It separates detected positive signals, missing peak values and zero-intensity values; summarizes acquisition-batch count; and provides a per-sample QC export with detected-feature count, signal completeness, median positive intensity and total ion signal.
+
+These descriptors are analytical review aids only. They are not disease-risk estimates, do not establish specimen acceptability, and must be interpreted using laboratory- and instrument-specific QC procedures.
 
 ## Path to clinical validation (what would be needed before real use)
 

@@ -8,7 +8,7 @@ import pandas as pd
 
 from .config import DISORDERS
 from .preprocessing import annotate_features, preprocess_table
-from .explain import patient_abnormalities
+from .explain import patient_abnormalities, patient_pathway_evidence, summarize_evidence_domains
 from .model import score
 
 DEFAULT_BUNDLE = Path(__file__).resolve().parents[1] / "models" / "screening_bundle.joblib"
@@ -131,8 +131,25 @@ def screen(table: pd.DataFrame, fmeta: pd.DataFrame, bundle) -> pd.DataFrame:
     out = []
     for i, sid in enumerate(F.index):
         top = patient_abnormalities(F.iloc[i])
+        pathway_report = patient_pathway_evidence(F.iloc[i])
+        pathway_text = " | ".join(
+            f"{row.pathway}: {row.evidence}"
+            for row in pathway_report.itertuples()
+        )
+        metabolite_abnormality_count = int((top["type"] == "metabolite").sum())
+        ratio_abnormality_count = int((top["type"] == "ratio").sum())
+        strongest_pathway_deviation = (
+            float(pathway_report["max_abs_z"].max()) if not pathway_report.empty else np.nan
+        )
         j = int(np.argmax(disorder_proba[i]))
         high = bool(tier2[i])
+        evidence_summary = summarize_evidence_domains(
+            bool(tier1[i]),
+            high,
+            metabolite_abnormality_count,
+            ratio_abnormality_count,
+            qc_flags[i],
+        )
         out.append({
             "sample_id": sid,
             "risk_score": float(risk[i]),
@@ -148,5 +165,14 @@ def screen(table: pd.DataFrame, fmeta: pd.DataFrame, bundle) -> pd.DataFrame:
             "disorder_confidence": float(disorder_proba[i, j]) if high else np.nan,
             "key_abnormalities": "; ".join(f"{a} {d} (z={z})" for a, d, z in
                                            zip(top["analyte"], top["direction"], top["robust_z"])),
+            "pathway_evidence": pathway_text,
+            "metabolite_abnormality_count": metabolite_abnormality_count,
+            "ratio_abnormality_count": ratio_abnormality_count,
+            "pathway_count": int(len(pathway_report)),
+            "strongest_pathway_deviation_abs_z": strongest_pathway_deviation,
+            "model_evidence": evidence_summary["model_evidence"],
+            "biochemical_evidence": evidence_summary["biochemical_evidence"],
+            "analytical_qc_evidence": evidence_summary["analytical_qc_evidence"],
+            "evidence_domains": evidence_summary["evidence_domains"],
         })
     return pd.DataFrame(out)
